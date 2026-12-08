@@ -1,0 +1,309 @@
+\documentclass[10pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{arxiv}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage[hidelinks]{hyperref}
+
+\input{results}
+\input{audit-results}
+\setlength{\emergencystretch}{1.5em}
+\renewcommand{\shorttitle}{Context Management and API Costs in Coding Agents}
+\renewcommand{\headeright}{A Preprint}
+\renewcommand{\undertitle}{A Preprint}
+\graphicspath{{figures/}}
+\hypersetup{
+  pdftitle={Context Management and API Costs in Long-Running Coding Agents: A Field Case Study},
+  pdfsubject={Empirical software engineering case study},
+  pdfauthor={AegisContext Empirical Systems Group}
+}
+
+\title{Context Management and API Costs in Long-Running Coding Agents: A Field Case Study}
+\author{AegisContext Empirical Systems Group\\Independent Research Collective (Anonymized Preprint)}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We study a coding agent used by one developer over seven study days. The deployment combined layered instructions, tool-output limits, context thresholds with checkpoint-based handoff, and runtime permission checks. We analyze 11 snapshots from seven local sessions and \RecordCount{} eligible API billing records. Across \BeforeCount{} before-deployment and \AfterCount{} after-deployment requests, spending per 1,000 gateway-reported output tokens fell from USD~\FromCost{} to USD~\ToCost{} (\UnitCostDrop\%), and spending per request fell by \RequestCostDrop\%. The post-deployment requests below 300K input tokens came from one newly opened session. All 50 requests at or above 300K came from a continuing session. The new session registered cache reads for \ColdReads{} of its first ten requests. A two-day review of later tool events documented three cross-session checkpoint restores by the first or second assistant step of the receiving session. These results describe one deployment with concurrent changes and evolving workloads, which limits causal attribution.
+\end{abstract}
+
+\keywords{Coding agents \and Context management \and API billing \and Empirical software engineering}
+
+\section{Introduction}
+As coding agents work across many tool calls, instructions, tool results, and conversation history accumulate. Starting a fresh session can limit this accumulation, but preserving enough state to resume work and recovering cache reuse are separate practical problems. A field study can connect these operational choices to the costs and traces observed during sustained engineering work.
+
+We study a single deployment in a local engineering workflow. Billing records measure spending and latency at the request level. Local traces describe tool behavior and later checkpoint use at the event level. Together they address three questions.
+\begin{enumerate}
+  \item How do observed tool activity, latency, and billing vary across input-depth bands?
+  \item How do spending and token use differ before and after deployment, both overall and within the continuing session?
+  \item What do the new session's startup requests and the later handoff traces show about resuming work?
+\end{enumerate}
+
+\section{Related work}
+Controlled retrieval studies show that information placement and input length can affect task performance \cite{liu2024lost,hong2025rot}. SWE-bench defines repository-level issue resolution tasks, and SWE-agent studies how an agent interface shapes performance on software engineering tasks \cite{jimenez2024swe,yang2024swe}. Other work evaluates observation masking, summarization, and selective retention in benchmark settings \cite{lindenbauer2025complexity,zeng2026attncompress}. Industry guidance describes structured notes and compacted histories as ways to carry useful state over long horizons \cite{rajasekaran2025context}. We examine how an explicit checkpoint handoff appeared in a field trace and how request costs and cache use changed around deployment.
+
+Serving research has studied memory allocation and sharing for key--value caches \cite{kwon2023paged}. Our cache measure is the gateway's recorded cache-read token count. It describes the share of recorded input served from cache. Resource utilization and the server's internal cache policy remain outside the available measurements.
+
+\section{Setting, deployment, and data}
+\subsection{Setting}
+We use the workflow as a bounded software engineering case and report the units of observation and threats to inference explicitly \cite{runeson2009case}. One developer used DeepSeek Harness (DSH) in a Windows environment for legacy-system maintenance and automated data collection. The gateway identified the analyzed model as \texttt{deepseek-v4.1-flash}. We treat this string as the model label in the records. Two sessions from a separate tooling project document the environment before the main study. The analysis of tool behavior and billing focuses on the primary project.
+
+\subsection{Deployment mechanisms}
+The implementation addressed three sources of context growth: instructions that applied only to particular projects, verbose tool results, and working history that accumulated over a session. The four measures were deployed together.
+
+\paragraph{Instruction scope and tool output.}
+The global instruction file retained cross-project constraints and dropped from 14,766 to approximately 5,980 bytes. A separate 2,024-byte project file held instructions specific to the repository. The tool-output policy set limits of 80 lines and 8~KiB, with filtering and short summaries for larger diagnostic outputs. These settings describe what the workflow was configured to expose to the agent. The trace measure below counts serialized log events and therefore includes record metadata.
+
+\paragraph{Context thresholds and handoff.}
+The study configuration specified a pre-tool warning at an estimated 460K input tokens and restrictions on selected calls at 500K, with checkpoint writes permitted. The harness used its local context estimate for triggering the hook. An optional advisor estimated the remaining steps from exponentially weighted recent token increments. The estimate served as an operator cue. Prediction accuracy and individual hook firings were outside the evaluation.
+
+The handoff recorded four fields: the objective and constraints, where work had stopped, the execution coordinates needed to resume, and the next check that could establish progress. The new session read the checkpoint, checked the current state, and ran one small validation. When additional evidence was needed, the advisor could retrieve short Markdown excerpts from an archive using BM25 ranking \cite{robertson2009bm25}.
+
+\paragraph{Runtime permissions.}
+DSHA applied a pre-tool permission check based on the selected policy tier. This check evaluated the requested action, while the context hook used the current input estimate. The billing exports contain per-request charges and token use. The study compares deployment periods using those measures.
+
+\subsection{Sources and eligibility}
+The local logs record steps, tool calls, tool results, and usage estimates. Of 11 snapshots, nine represent five sessions in the primary project and two represent two sessions in the auxiliary project. For each primary-project session, the trace analysis retains the snapshot with the greatest recorded step count. Billing exports record input, cached reads, output, reasoning-token count, latency, and charge by request. Session labels align overlapping groups across the two sources. The alignment is at the session level because a local step and a billed request can have different boundaries.
+
+We combined five gateway exports and de-duplicated them by request identifier, yielding 2,655 unique records. Eligibility required the gateway model field to equal \texttt{deepseek-v4.1-flash}, the \texttt{User-Agent} field to begin with \texttt{deepseek-harness/}, the outcome to be \texttt{succeeded}, and \texttt{outputTokens} to be positive. These rules excluded 243 records, leaving \RecordCount{}. The merged exports have a 7.2-hour coverage gap on D4 between successive exports. Local tool activity was recorded during that interval. Billing starts on D3 and the local traces start on D1. Figure~\ref{fig:coverage} shows the eligible billing records. Day and session labels replace dates and identifiers. Study-day boundaries use the UTC+08:00 study clock.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=.94\linewidth]{coverage}
+  \caption{Eligible billing records by two-hour bin. Billing observations start on D3. The shaded D4 interval marks the gap in the merged exports. Stages are assigned from request start times, so a bin can contain requests from more than one stage.}
+  \label{fig:coverage}
+\end{figure}
+
+\begin{table}[!htbp]
+  \centering\small
+  \caption{Billing stages and session membership. Relative times refer to the study clock.}
+  \label{tab:stages}
+  \begin{tabular}{@{}lllrl@{}}
+  \toprule
+  Stage & Time & Role & Requests & Sessions \\
+  \midrule
+  T0 & D3 to end of D4 & Same-project baseline & 887 & S1 \\
+  T1 & D5 to D6 before 17:55 & Before deployment & 1,181 & S2, early S3, SX \\
+  T2 & D6 17:55 to before 22:06 & Deployment transition & \MidCount & S3 \\
+  T3 & D6 22:06 onward & Post-deployment observation & \AfterCount & S3 (50), S4 (\NewCount) \\
+  \bottomrule
+  \end{tabular}
+\end{table}
+
+\begingroup\interlinepenalty=10000
+Table~\ref{tab:stages} assigns each request by its start time to a left-closed, right-open interval. We pool T0 and T1 as before, report T2 separately, and use T3 as after. S1--S4 identify the billing groups linked to core logs. SX comprises five additional before requests. T3 contains the continuing tail of S3 and the newly opened S4.
+\par\endgroup
+
+\subsection{Measures and analysis}
+\label{sec:measures}
+For billing request $i$, we define input depth as $L_i=U_i+R_i$, using the gateway's \texttt{inputTokens} and \texttt{cacheReadTokens} fields. The cache-read share is $R_i/L_i$ for each request and $\sum_i R_i / \sum_i L_i$ for each group. We report quantiles of the gateway's time to first token (TTFT). We divide \texttt{reasoningTokens} by \texttt{outputTokens} per request, or sum both fields before dividing for group ratios.
+
+Let $C_i$ denote the gateway's USD charge and $O_i$ its reported \texttt{outputTokens} count. For request group $G$, we calculate the cost per thousand gateway-reported output tokens as
+\begin{equation}
+  C_{\mathrm{1K}}(G) = 1000\frac{\sum_{i\in G}C_i}{\sum_{i\in G}O_i},
+  \qquad
+  \bar C(G) = \frac{\sum_{i\in G}C_i}{|G|}.
+  \label{eq:cost}
+\end{equation}
+The first measure in Equation~\ref{eq:cost} uses the sum of gateway-reported output tokens. The second is mean charge per request. We use unrounded charges in the calculations. The sensitivity checks omit one eligible before-period study day at a time, keeping the after period fixed. A separate check adds charges from same-model, same-client requests excluded by the outcome or output filter while retaining the eligible output-token denominator.
+
+We use five input-depth bands for pooled description and three broader bands for the before/after comparison. The strata reduce the range of input sizes within each comparison. Session and task membership can still vary within a band. We emphasize descriptive counts, group cost ratios, and medians because requests are repeated observations within sessions.
+
+For the continuing session S3, a supplementary comparison uses only the 300K--450K input band, which contains S3 requests both before and after deployment. We list the 450K-or-higher band to show where the after period has no S3 observations. This restriction holds the session label and broad depth band fixed. Task mix, exact input depth, and the point in the session remain observational.
+
+\paragraph{Tool traces.}
+Each tool event inherits the latest positive input measurement present in its trace. The trace calculation sums uncached input, cache-read input, and any cache-write input in that record. To group operations, the script matches tool names case-insensitively. A name containing \texttt{write}, \texttt{edit}, \texttt{patch}, or \texttt{replace} counts as write/edit. Among the remaining names, \texttt{read} or \texttt{view} identifies read/view. A large result is a serialized UTF-8 tool-result record longer than 8,192 bytes, including its event metadata. Call and result shares use their respective event totals.
+
+\subsection{Follow-up trace review}
+We screened six DSH sessions after the billing window and selected three transfers with a checkpoint identifiable in both sessions. We matched write and restore events by checkpoint path, verified their linked results, and inspected the subsequent state checks. Section~\ref{sec:handoff} reports the restore step and elapsed time between successful tool results.
+
+\section{Results}
+\subsection{Behavior and telemetry across input depth}
+Table~\ref{tab:tools} summarizes 2,089 tool calls and 2,108 tool-result records from the five de-duplicated primary-project traces. Writes and edits were 6.7\% of calls below 100K, 28.8\% in the 200K--300K band, and 20.4\% at 450K or above. The share of serialized tool-result records larger than 8~KiB was 2.0\% in the 300K--450K band and 6.3\% at 450K or above. These are differences in observed action mix. The data do not assign a quality score or a completed-task outcome to each action.
+
+\begin{table}[!htbp]
+  \centering\small
+  \caption{Tool behavior by trace input depth. Write/edit and read/view use call counts, and large-result percentages use result counts. Upper bin boundaries are exclusive.}
+  \label{tab:tools}
+  \begin{tabular}{@{}lrrrrr@{}}
+    \toprule
+    Input depth & Calls & Results & Write/edit & Read/view & Results $>$8~KiB \\
+    \midrule
+    Below 100K & 238 & 238 & 6.72\% & 11.34\% & 10.92\% \\
+    100K--200K & 352 & 352 & 23.30\% & 12.22\% & 6.25\% \\
+    200K--300K & 532 & 532 & 28.76\% & 7.14\% & 3.20\% \\
+    300K--450K & 638 & 638 & 21.32\% & 7.21\% & 2.04\% \\
+    450K or more & 329 & 348 & 20.36\% & 3.04\% & 6.32\% \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+In Table~\ref{tab:depth}, median TTFT was about 1.67 seconds below 100K and 2.47 seconds at 450K or above. The latter band had a cache-read share of 98.89\% and a unit output cost of USD~0.00400, compared with USD~0.00161 in the lowest band. Mean reasoning-token count ranged from about 497 to 287 across those two bands. The pooled comparisons describe variation across requests at different depths. Depth, workflow phase, and task mix also varied.
+
+\begin{table}[!htbp]
+  \centering\small
+  \caption{Pooled billing telemetry across all \RecordCount{} eligible requests. The input-depth bands follow the reported billing token fields.}
+  \label{tab:depth}
+  \begin{tabular}{@{}lrrrrr@{}}
+  \toprule
+  Depth & Requests & Cache-read share & USD/1K output & TTFT P50/P90 (s) & \shortstack[r]{Mean reasoning\\tokens} \\
+  \midrule
+  \DepthRows
+  \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Billing before and after deployment}
+Table~\ref{tab:phasecost} summarizes the stage comparison. The \BeforeCount{} before requests and \AfterCount{} after requests account for the \CompareCount{} requests in the comparison. Spending per 1,000 gateway-reported output tokens was USD~\FromCost{} before and USD~\ToCost{} after, a decrease of \UnitCostDrop\%. Mean charge per eligible request decreased by \RequestCostDrop\%, and mean reported output per request increased by \OutputGrowth\%. Mean reasoning tokens per request changed from \BeforeReasoning{} to \AfterReasoning{}. The aggregate reasoning-to-output ratio went from \AuditBeforeReasoningRatio\% to \AuditAfterReasoningRatio\%. Across all stages, eligible requests accounted for USD~\TotalCost{}.
+
+\begin{table}[!htbp]
+  \centering\small
+  \caption{Cost and token measures by deployment period. The transition period is excluded from the before/after comparison.}
+  \label{tab:phasecost}
+  \begin{tabular}{@{}lrrrrr@{}}
+  \toprule
+  Period & Requests & Mean input & USD/1K output & USD/request & Mean reasoning tokens \\
+  \midrule
+  \PeriodRows
+  \bottomrule
+  \end{tabular}
+\end{table}
+
+Mean recorded input depth changed from approximately \BeforeDepth{}K before to \AfterDepth{}K after deployment. Table~\ref{tab:strata} reports the descriptive comparison within three depth bands. Unit output cost was lower in each band in this sample. In the 300K-or-higher band, the median reasoning-token count changed from 158 to 147. The corresponding request-level median reasoning share changed from 23.4\% to 20.9\%.
+
+\begin{table}[!htbp]
+  \centering\small
+  \caption{Descriptive comparison by input depth. Paired entries show before / after. Percentage changes use the cost per 1,000 output tokens calculated on the unrounded billing records.}
+  \label{tab:strata}
+  \begin{tabular}{@{}lrrrr@{}}
+  \toprule
+  Input depth & Requests & USD/1K output & Change & \shortstack[r]{Median reasoning\\tokens} \\
+  \midrule
+  \StratifiedRows
+  \bottomrule
+  \end{tabular}
+\end{table}
+
+\begingroup\interlinepenalty=10000
+Figure~\ref{fig:composition} shows the post-deployment session mix. All 153 requests below 300K came from S4 and all 50 requests at or above 300K came from S3. The largest S4 input recorded in the billing data was \NewPeak{} tokens, compared with 242,119 in the local trace summary. Both measurements place S4 below 300K. The available observations therefore contain no post-deployment requests at or above 300K from a new session. In this sample, depth and session identity coincide in the post-deployment period.
+\par\endgroup
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=.91\linewidth]{session-composition}
+  \caption{Source sessions for the \AfterCount{} post-deployment requests. The 41 and 112 requests in the two lower-depth bands come from S4. The 50 requests at 300K or above come from the continuing S3 session.}
+  \label{fig:composition}
+\end{figure}
+
+\subsection{Continuing-session comparison}
+The post-deployment requests at or above 300K in Figure~\ref{fig:composition} all come from S3. Within S3 and the 300K--450K band, spending per 1,000 output tokens decreased from USD~\WithinSBefore{} to USD~\WithinSAfter{} (\WithinSDrop\%). Table~\ref{tab:continuing} gives the counts and costs. At 450K or above, only the before period contributes S3 observations. Even within the overlapping band, median input depth in S3 shifted from \WithinSDepthBefore{} to \WithinSDepthAfter{} tokens. The comparison shows a lower observed cost in the continuing session, with time-varying workload and remaining depth differences still present.
+
+\begin{table}[!htbp]
+  \centering\small
+  \caption{Billing comparison within continuing session S3. Upper bin boundaries are exclusive. A dash denotes a missing cost because the band contains zero after requests.}
+  \label{tab:continuing}
+  \begin{tabular}{@{}lrrrr@{}}
+  \toprule
+  S3 input depth & Before requests & After requests & Before USD/1K output & After USD/1K output \\
+  \midrule
+  \ContinuingRows
+  \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Sensitivity to the baseline and billing scope}
+Looking across the four day omissions, the cost reduction ranged from \AuditMinDrop\% to \AuditMaxDrop\%. Omitting D4, which contains the export gap, yielded a reduction of \AuditDfourDrop\%. Including the charges from excluded same-model, same-client requests (\AuditBeforeExcluded{} before, \AuditAfterExcluded{} after) yielded a reduction of \AuditAllChargesDrop\% per 1,000 eligible output tokens. Table~\ref{tab:sensitivity} reports the rates and the available baseline counts.
+
+\begin{table}[!htbp]
+  \centering\small
+  \caption{Cost sensitivity to the baseline dates and treatment of excluded-request charges. The after period retains \AfterCount{} eligible requests in every comparison. Rates are USD per 1,000 gateway-reported output tokens on eligible requests.}
+  \label{tab:sensitivity}
+  \begin{tabular}{@{}lrrrr@{}}
+  \toprule
+  Analysis & Eligible before & Before rate & After rate & Reduction \\
+  \midrule
+  \AuditSensitivityRows
+  \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Session restart and handoff}
+\label{sec:handoff}
+\paragraph{Startup cache and latency.}
+S4 retained some cache reads during startup. Nine of the first ten requests had a nonzero cache read. The median cache-read share across those ten requests was \ColdMedian\%. Figure~\ref{fig:cold} reports medians by request order. Median cache-read share rose across the five ten-request groups. Median TTFT peaked in requests 31--40 across those same groups. The broader last group describes later use. Across all S4 requests, the token-weighted cache-read share was 96.90\%.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=.96\linewidth]{cold-start}
+  \caption{Cache-read share and TTFT in S4. Each point is the median within a consecutive request group. The final group covers requests 51--153 and is separated because its size differs from the five ten-request groups.}
+  \label{fig:cold}
+\end{figure}
+
+\paragraph{Checkpoint reuse in the follow-up.}
+The three checkpoint transfers span five sessions (Table~\ref{tab:handoff-followup}). The destination restored the checkpoint by its first or second assistant step and then checked local file or repository state. In H3 the original write returned an error. The source session read the checkpoint and wrote it successfully on retry before the destination restored it. The cases show that the workflow could carry task state into another session and could recover from one observed checkpoint write failure.
+
+\begin{table}[!htbp]
+  \centering\small
+  \caption{Selected DSH checkpoint transfers in the separate follow-up review. Elapsed time runs from successful checkpoint update to successful restore and can include operator delay between sessions.}
+  \label{tab:handoff-followup}
+  \begin{tabular}{@{}llrrl@{}}
+  \toprule
+  Case & Follow-up day & Restore step & Elapsed time (s) & State check after restore \\
+  \midrule
+  H1 & First & 2 & 2,442 & File state \\
+  H2 & Second & 1 & 87 & Repository status \\
+  H3 & Second & 1 & 130 & File state \\
+  \bottomrule
+  \end{tabular}
+\end{table}
+
+These selected traces document the handoff sequence. A success-rate or time-saved estimate would require a defined sampling frame and a comparable continuation condition.
+
+\newpage
+\section{Interpretation and limitations}
+\paragraph{What the cost difference represents.}
+Both cost measures fell after deployment. The magnitude varied with the baseline dates and the treatment of excluded-request charges. Gateway output counts serve as a billing denominator. Estimating costs per unit of user-visible output would require a provider definition of how the output and reasoning counters relate. Estimating task-level savings or the cost recovery point for a restart would also require comparable work and verified outcomes, with failed attempts, retries, and human intervention recorded.
+
+\paragraph{Attribution and statistical independence.}
+The four mechanisms were deployed in the same window while work progressed. Comparing requests within S3 holds the session and broad depth band fixed. Exact input depth and work mix still changed. After deployment, the newly opened session stayed below 300K in both telemetry sources, leaving the restart comparison at or above 300K open. The later handoff records establish that checkpoint reuse occurred in the selected cases. They cover a separate period from the billing corpus. A study with matched tasks, separate deployment of mechanisms, and a verified task outcome could estimate effects at the task level. Requests within a session share conversation state, which limits what request-level comparisons can establish.
+
+\paragraph{Measurement and generalization.}
+The gateway label, cache-read counter, and reasoning-token counter describe the interface available to the study. Reasoning-token counts and tool-operation shares are process indicators. The study did not measure test-validated task completion, patch correctness, or rework. The corpus represents one developer, one main project, and one gateway/model configuration. The D4 gap limits before-period coverage. The charge sensitivity check covers excluded requests recorded in the exports. A task-level comparison would need broader coverage of attempted work and independent projects or developers.
+
+\section{Conclusion}
+In one long-running coding workflow, spending per 1,000 gateway-reported output tokens fell by \UnitCostDrop\% after deployment. The same outcome fell by \WithinSDrop\% within the 300K--450K band of the continuing session S3. A newly opened session displayed partial cache reuse at startup, and three later transfers documented checkpoint-based continuation. These results describe spending and workflow behavior at their respective observation units. Estimating the effect of a particular mechanism or the cost per successfully completed task requires controlled comparisons.
+
+\paragraph{Data and code availability.}
+The manuscript reports aggregate billing and trace observations. The underlying request-level billing records, session logs, and event indexes are retained locally.
+
+\paragraph{Use of generative AI.}
+A DSH-assisted workflow supported literature organization, preparation of the data and reference materials, and drafting. OpenAI Codex supported manuscript revision, checks of the calculations, and LaTeX preparation.
+
+
+\appendix
+\section{Session reconciliation}
+Table~\ref{tab:sessions} aggregates the eligible billing data by anonymized session. S1--S4 cover 2,407 requests. SX groups the remaining five records and is shown for reconciliation. Session aggregates span their entire observed billing intervals, so S3 totals include records from multiple deployment periods.
+
+\begin{table}[!htbp]
+  \centering\small
+  \caption{Billing summaries for the linked sessions and the five remaining requests. Reasoning share is the ratio of summed reasoning tokens to summed output tokens.}
+  \label{tab:sessions}
+  \begin{tabular}{@{}lrrrrr@{}}
+  \toprule
+  Group & Requests & Mean input & USD/1K output & Mean reasoning tokens & Reasoning share \\
+  \midrule
+  \SessionRows
+  \bottomrule
+  \end{tabular}
+\end{table}
+
+\clearpage
+\bibliographystyle{ieeetr}
+\bibliography{references}
+
+\end{document}
+

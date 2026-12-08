@@ -1,0 +1,48 @@
+name: Build ArXiv Preprints (EN + ZH)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-en:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        paper:
+          - { name: paper1-en, dir: paper1-cloud-api-governance/arxiv-en }
+          - { name: paper2-en, dir: paper2-local-edge-moe/arxiv-en }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile LaTeX (pdfLaTeX)
+        uses: xu-cheng/latex-action@v3
+        with:
+          working_directory: ${{ matrix.paper.dir }}
+          root_file: main.tex
+          latexmk_use_lualatex: false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.paper.name }}-pdf
+          path: ${{ matrix.paper.dir }}/main.pdf
+
+  build-zh:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        paper:
+          - { name: paper1-zh, dir: paper1-cloud-api-governance/arxiv-zh }
+          - { name: paper2-zh, dir: paper2-local-edge-moe/arxiv-zh }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile LaTeX (XeLaTeX + ctex)
+        uses: xu-cheng/latex-action@v3
+        with:
+          working_directory: ${{ matrix.paper.dir }}
+          root_file: main.tex
+          latexmk_use_xelatex: true
+          extra_system_packages: font-noto-cjk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.paper.name }}-pdf
+          path: ${{ matrix.paper.dir }}/main.pdf

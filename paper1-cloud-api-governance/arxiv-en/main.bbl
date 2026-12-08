@@ -1,0 +1,73 @@
+\begin{thebibliography}{10}
+
+\bibitem{liu2024lost}
+N.~F. Liu, K.~Lin, J.~Hewitt, A.~Paranjape, M.~Bevilacqua, F.~Petroni, and
+  P.~Liang, ``Lost in the middle: How language models use long contexts,'' {\em
+  Transactions of the Association for Computational Linguistics}, vol.~12,
+  pp.~157--173, 2024.
+\newblock \url{https://doi.org/10.1162/tacl_a_00638}.
+
+\bibitem{hong2025rot}
+K.~Hong, A.~Troynikov, and J.~Huber, ``Context rot: How increasing input tokens
+  impacts {LLM} performance,'' tech. rep., Chroma, July 2025.
+\newblock \url{https://www.trychroma.com/research/context-rot}.
+
+\bibitem{jimenez2024swe}
+C.~E. Jimenez, J.~Yang, A.~Wettig, S.~Yao, K.~Pei, O.~Press, and K.~Narasimhan,
+  ``{SWE-bench}: Can language models resolve real-world {GitHub} issues?,'' in
+  {\em International Conference on Learning Representations}, 2024.
+\newblock \href{https://arxiv.org/abs/2310.06770}{arXiv:2310.06770}.
+
+\bibitem{yang2024swe}
+J.~Yang, C.~E. Jimenez, A.~Wettig, K.~Lieret, S.~Yao, K.~Narasimhan, and
+  O.~Press, ``{SWE-agent}: Agent-computer interfaces enable automated software
+  engineering,'' in {\em Advances in Neural Information Processing Systems},
+  vol.~37, 2024.
+\newblock
+  \href{https://doi.org/10.52202/079017-1601}{doi:10.52202/079017-1601}.
+  \href{https://arxiv.org/abs/2405.15793}{arXiv:2405.15793}.
+
+\bibitem{lindenbauer2025complexity}
+T.~Lindenbauer, I.~Slinko, L.~Felder, E.~Bogomolov, and Y.~Zharov, ``The
+  complexity trap: Simple observation masking is as efficient as {LLM}
+  summarization for agent context management,'' 2025.
+\newblock \href{https://arxiv.org/abs/2508.21433v3}{arXiv:2508.21433}, version
+  3.
+
+\bibitem{zeng2026attncompress}
+Z.~Zeng, Y.~Li, R.~Xie, W.~Ye, and S.~Zhang, ``{AttnCompress}: Dynamic
+  attention-guided trajectory compression for software engineering agents,''
+  {\em Proceedings of the ACM on Software Engineering}, vol.~3, Oct. 2026.
+\newblock Article ISSTA058.
+  \href{https://doi.org/10.1145/3832149}{doi:10.1145/3832149}.
+  \href{https://arxiv.org/abs/2609.08318}{arXiv:2609.08318}.
+
+\bibitem{rajasekaran2025context}
+P.~Rajasekaran, E.~Dixon, C.~Ryan, and J.~Hadfield, ``Effective context
+  engineering for {AI} agents.''
+  \href{https://www.anthropic.com/research/effective-context-engineering-for-ai-agents}{Anthropic
+  Engineering}, Sept. 2025.
+
+\bibitem{kwon2023paged}
+W.~Kwon, Z.~Li, S.~Zhuang, Y.~Sheng, L.~Zheng, C.~H. Yu, J.~E. Gonzalez,
+  H.~Zhang, and I.~Stoica, ``Efficient memory management for large language
+  model serving with {PagedAttention},'' in {\em Proceedings of the 29th
+  Symposium on Operating Systems Principles}, pp.~611--626, Association for
+  Computing Machinery, 2023.
+\newblock
+  \href{https://doi.org/10.1145/3600006.3613165}{doi:10.1145/3600006.3613165}.
+  \href{https://arxiv.org/abs/2309.06180}{arXiv:2309.06180}.
+
+\bibitem{runeson2009case}
+P.~Runeson and M.~H{\"o}st, ``Guidelines for conducting and reporting case
+  study research in software engineering,'' {\em Empirical Software
+  Engineering}, vol.~14, no.~2, pp.~131--164, 2009.
+\newblock \url{https://doi.org/10.1007/s10664-008-9102-8}.
+
+\bibitem{robertson2009bm25}
+S.~Robertson and H.~Zaragoza, ``The probabilistic relevance framework: {BM25}
+  and beyond,'' {\em Foundations and Trends in Information Retrieval}, vol.~3,
+  no.~4, pp.~333--389, 2009.
+\newblock \url{https://doi.org/10.1561/1500000019}.
+
+\end{thebibliography}

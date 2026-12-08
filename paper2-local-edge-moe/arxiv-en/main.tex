@@ -1,0 +1,172 @@
+\documentclass[10pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{arxiv}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\hypersetup{hidelinks}
+
+\setlength{\emergencystretch}{1.5em}
+\renewcommand{\shorttitle}{Local Edge MoE Tuning, Proactive Relief, and Hybrid FinOps}
+\renewcommand{\headeright}{A Preprint}
+\renewcommand{\undertitle}{A Preprint}
+\hypersetup{
+  pdftitle={Local Inference Tuning, Context Governance, and Hybrid FinOps for Sparse MoE Coding Agents under Consumer VRAM Constraints},
+  pdfsubject={Empirical software engineering and edge inference systems},
+  pdfauthor={AegisContext Empirical Systems Group}
+}
+
+\title{Local Inference Tuning, Context Governance, and Hybrid FinOps for Sparse MoE Coding Agents under Consumer VRAM Constraints}
+\author{AegisContext Empirical Systems Group\\Independent Research Collective (Anonymized Preprint)}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Long-horizon coding agents used by independent developers and small R\&D teams are shifting from pure metered APIs toward hybrid cloud--local execution. While our companion study (AegisContext Series I) established that inference-time context governance and proactive relief substantially reduce unit output cost under API-only constraints, cloud endpoints remain exposed to peak-hour rate-limiting (HTTP~429), queueing latency, and recurring token bills during iterative debugging. Designed as a self-contained empirical study forming the second pillar of this unified governance framework, this paper examines a concrete edge-systems question: on a single consumer laptop (8~GB VRAM GPU, 16-core dual-CCD CPU, 32~GB DDR5 RAM), how far can a pruned sparse Mixture-of-Experts (MoE) model---paired with engine-level tuning and protocol-level proactive relief---carry real multi-hundred-step software engineering and auxiliary academic tasks?
+
+We evaluate a 35B-total / 3B-active open MoE model (physically pruned from 256 to 224 experts, Top-6 re-normalized routing, 4-bit quantization) on a native CUDA runtime fronted by our protocol-level governance gateway (tool schema slimming, tiered L1/L2/L3 observation masking, clean-boundary deferred compaction, prefix-safe tail micro-recall, and shadow billing). Single-variable ablations (3-task thinking suite, $n=1$ per arm) reveal several counter-intuitive hardware behaviors: raising multi-token speculative depth from 3 to 4 lowers weighted throughput from 94.61 to 92.54~tok/s ($-2.2\%$, draft acceptance dropping from 79.2\% to 72.2\%); scaling CPU workers from 8 to 16 saturates the dual-CCD scheduler and collapses speed to 29.08~tok/s; pinning lookup tables in RAM drops throughput to 65.36~tok/s. Conversely, lowering the VRAM reserve from 1024 to 512~MiB (106.50~tok/s), switching KV cache from INT8 to FP8 (104.35~tok/s), and enabling 2048~MiB host-RAM conversation parking (103.04~tok/s) deliver consistent gains or zero overhead. Combining the three positive settings yields an $n=2$ verification mean of 108.46~tok/s ($+8.4\%$ over the 100.02~tok/s baseline), a structured-output ceiling of 127.5~tok/s, and nearly flat cold prefill throughput from 4.6K (989.1~tok/s) to 73.6K tokens (967.8~tok/s, $-2.2\%$ decay, 830~MiB free VRAM).
+
+Capability probes confirm 6/6 passes across logic, sandbox-executed algorithms, bug auditing, and 26.7K-token three-needle recall (92.1~tok/s). Five academic probes show intact statistical reasoning, peer-review critique, and bilingual drafting, while exposing two real limitations: parametric drift on long-tail citation metadata (secondary authors and exact IDs) and truncation when verbose thinking chains hit tight output caps. In a 33-turn, 449-step full-stack build, the local agent delivered working business logic with zero rate-limit errors and 10.84~s mean TTFT; a 60-step cloud Flash rebuild reused the core logic unchanged while excelling in repository hygiene and database bootstrapping. Cost modeling under identical peak tariffs and a 160~W electricity assumption [EXTRAPOLATED] estimates marginal local power cost at $\sim$0.03~USD ($\sim$0.21~CNY) per marathon, while gateway governance holds mean prompt size to 38.2K tokens (vs.\ 89.2K unconstrained on cloud), cutting per-100-step shadow cost by 41.8\%. We advocate a hybrid local-heavy / cloud-finishing workflow and explicitly bound all claims by single-machine, small-sample threats to validity.
+\end{abstract}
+
+\keywords{Local coding agents \and Sparse MoE \and Consumer VRAM tuning \and Proactive context relief \and Hybrid AI FinOps}
+
+\section{Introduction and Series Positioning}
+\subsection{Motivation and Standalone Scope}
+Autonomous coding agents increasingly execute multi-hundred-step sessions spanning cross-file edits, build verification, and iterative debugging. Under pure metered cloud APIs, independent developers and small labs face three structural bottlenecks that prompt engineering alone cannot remove: peak-hour service overload (HTTP~429), queueing-induced Time-to-First-Token (TTFT) spikes, and cumulative token spending during exploratory trial-and-error.
+
+Recent sparse Mixture-of-Experts (MoE) architectures (e.g., 35B total / 3B active parameters) and consumer-grade edge runtimes make it feasible to run capable coding models on a single 8~GB VRAM laptop. Yet consumer hardware operates under tight GDDR6 capacity, PCIe transfer latency, and dual-CCD memory-controller contention that differ sharply from datacenter GPUs. Naive adoption of 1M-token cloud habits or aggressive thread/speculation settings can trigger severe performance regressions.
+
+\subsection{Unified Two-Paper Governance Framework}
+This paper stands alone as an empirical edge-systems study while serving as Series~II of our unified \textit{Inference-Time Context Governance and AI FinOps} framework alongside Series~I (cloud API-only governance) \cite{aegis2026paper1}. Table~\ref{tab:series} summarizes the division of scope across the two companion studies.
+
+\begin{table}[!htbp]
+  \centering\small
+  \caption{Division of scope across the two-paper AegisContext empirical series.}
+  \label{tab:series}
+  \begin{tabular}{@{}lll@{}}
+  \toprule
+  Dimension & Series I (Cloud API-Only Governance) & Series II (Local Edge MoE \& Hybrid FinOps) \\
+  \midrule
+  Primary constraint & Metered cloud APIs, no weight edits & Single 8~GB VRAM / 32~GB RAM consumer laptop \\
+  Target context / model & 1M cloud window (\texttt{deepseek-v4.1-flash}) & 128K local window (35B/3B sparse MoE, 224 pruned) \\
+  Governance layer & Rule slimming + PreToolUse watermark + handoff & Engine physical tuning + protocol relief gateway \\
+  Core empirical finding & $-37.7\%$ to $-46.7\%$ depth-controlled cost; 300K+ decay & 8~GB ablation bounds; 73.6K flat prefill; hybrid TCO \\
+  \bottomrule
+  \end{tabular}
+\end{table}
+
+We address three falsifiable research questions:
+\begin{enumerate}
+  \item \textbf{RQ1 (Physical Engine Limits):} On an 8~GB VRAM / 32~GB RAM dual-CCD laptop, which runtime knobs yield measurable gains for a pruned sparse MoE model, and which cause counter-intuitive regressions?
+  \item \textbf{RQ2 (Layered Synergy):} How does protocol-level disk proactive relief compare with engine-level NVMe/RAM tensor tiering, and how do both layers cooperate?
+  \item \textbf{RQ3 (Capability Bounds \& Hybrid Economics):} Do 224-expert pruning and FP8 KV quantization degrade full-stack engineering or academic tasks, and where does the cost optimum lie between local, cloud, and hybrid execution?
+\end{enumerate}
+
+\section{Experimental Platform and Protocol Governance}
+\subsection{Hardware Baseline and Model Setup}
+All local measurements were collected on one consumer laptop: a 16-core/32-thread dual-CCD mobile CPU (Zen~4), 32~GB DDR5-5600 RAM, an 8~GB GDDR6 mobile GPU (Ada Lovelace, \texttt{sm\_89}), and NVMe storage under Windows~11. The evaluated model is a 35B-total / 3B-active open sparse MoE model (4-bit quantization) physically pruned from 256 to 224 experts per layer with Top-6 re-normalized routing and an attached multi-token prediction (MTP) draft head. All local paths, hostnames, ports, and session identifiers are omitted or anonymized; modeled financial and electricity values are tagged \texttt{[EXTRAPOLATED]}.
+
+\subsection{Protocol-Level Governance Gateway}
+Cloud 460K/500K watermarks do not fit a 128K local window. We interpose a lightweight protocol gateway between the agent harness and local engine implementing five mechanisms: (1) cloud-rule decoupling and deterministic tool-schema slimming ($-16.9\%$ to $-44.1\%$ schema size) with prefix-hash auditing; (2) real-token-driven tiered relief at 20\% (L1), 26\% (L2, pure CPU age-aware observation masking to avoid single-slot KV eviction), and 33\% (L3 soft threshold with clean-task-boundary deferral up to a 65\% hard cap); (3) prefix-safe tail BM25 micro-recall of offloaded artifacts; (4) output budget lifting (floor 12,288, cap 16,384) to prevent thinking-chain truncation; and (5) shadow billing under identical cloud peak/off-peak tariffs.
+
+\section{Single-Variable Engine Ablations and Physical Limits}
+\subsection{Controlled Ablation Suite}
+To avoid confounded attribution, each arm varies one parameter (or stacks verified winners) on an identical three-task suite (T1 strict JSON, T2 Python interval merge with assertions, T3 Vue~3 counter component) with \texttt{enable\_thinking=true}, temperature 0.2, and \texttt{max\_tokens=2048} following one warmup turn. Table~\ref{tab:ablation} reports all ten runs.
+
+\begin{table}[!htbp]
+  \centering\scriptsize
+  \caption{Single-variable and stacked engine ablations on an 8~GB \texttt{sm\_89} laptop ($n=1$/arm, 3/3 pass across all arms).}
+  \label{tab:ablation}
+  \begin{tabular}{@{}llrrlll@{}}
+  \toprule
+  Arm & Change vs.\ Baseline & Weighted tok/s & Delta & Expert Hit & RAM / Free VRAM & Decision \\
+  \midrule
+  Spec-3 Ref (Run 0) & Spec 3, INT8, 1024~MiB, 8w & 94.61 & Ref & --- (draft 79.2\%) & --- & Keep \\
+  Spec-4 Arm & \texttt{--spec 4} (MTP depth 4) & 92.54 & $-2.07$ ($-2.2\%$) & 81.6\% (draft 72.2\%) & $\sim$1299~MiB free & Reject \\
+  P0 Baseline & Spec 3, INT8, 1024~MiB, 8w & 100.02 & 0.00 & 82.2\% & 15.09~GB / 991~MiB & Base \\
+  P0a KV K8V4 & \texttt{--kv k8v4} (816~B/cell) & 98.89 & $-1.13$ ($-1.1\%$) & 84.0\% & 15.25~GB / 951~MiB & Reject \\
+  P0b KV FP8 & \texttt{--kv fp8} (E4M3) & 104.35 & $+4.33$ ($+4.3\%$) & 85.1\% & 15.37~GB / 721~MiB & Accept \\
+  P0c VRAM 512 & \texttt{--vram-reserve-mib 512} & 106.50 & $+6.48$ ($+6.5\%$) & 86.8\% & 15.31~GB / 573~MiB & Accept \\
+  P1 PLE RAM & FP8 + 512 + \texttt{--ple-io ram} & 65.36 & $-34.66$ ($-34.7\%$) & 91.5\% (+4.8\% PCIe) & 18.78~GB / 910~MiB & Reject \\
+  P2a 12 Workers & FP8 + 512 + \texttt{--pool-workers 12} & 97.71 & $-2.31$ ($-2.3\%$) & 88.2\% & 16.15~GB / 664~MiB & Reject \\
+  P2b 16 Workers & FP8 + 512 + \texttt{--pool-workers 16} & 29.08 & $-70.94$ ($-70.9\%$) & 93.7\% (+5.9\% PCIe) & 16.23~GB / 763~MiB & Reject \\
+  Stacked + Park & FP8 + 512 + 2048~MiB conv-cache & 103.04 & $+3.02$ ($+3.0\%$) & 85.5\% & 16.26~GB / 922~MiB & Accept \\
+  \bottomrule
+  \end{tabular}
+\end{table}
+
+Four hardware lessons emerge: (1) freeing 512~MiB of idle VRAM reserve for the hot expert cache lifts expert hit rate from 82.2\% to 86.8\% ($+6.48$~tok/s), outperforming aggressive 4-bit V quantization (K8V4) whose dequantization overhead offsets memory savings; (2) MTP depth~4 suffers lower draft acceptance (72.2\% vs.\ 79.2\%) and larger verify windows on 8~GB VRAM; (3) scaling CPU workers past the 8-core single-CCD boundary to 16 starves the CUDA host scheduler and collapses throughput to 29.08~tok/s; and (4) pinning lookup tables in RAM (\texttt{--ple-io ram}) expands resident memory to 18.78~GB, starving OS page cache and triggering PCIe thrashing (65.36~tok/s).
+
+\subsection{Production Verification and 4.6K--73.6K Prefill Ladder}
+Persisting the three accepted settings (\texttt{--kv fp8}, \texttt{--vram-reserve-mib 512}, \texttt{--conversation-cache-mib 2048}) and running $n=2$ consecutive verification rounds yields 112.07 and 104.84~tok/s (mean \textbf{108.46~tok/s}, $+8.4\%$ vs.\ baseline, 6/6 pass, 15.48~GB RAM, 700~MiB free VRAM). Peak decode and cold/warm prefill ladders are shown in Table~\ref{tab:peak}. Cold prefill remains nearly flat from 4.6K (989.1~tok/s) to 73.6K tokens (967.8~tok/s, $-2.2\%$ decay, 830~MiB free VRAM).
+
+\begin{table}[!htbp]
+  \centering\scriptsize
+  \caption{Peak decode and 4.6K--73.6K prefill/preload ladder on the tuned production profile ($n=1$/tier).}
+  \label{tab:peak}
+  \begin{tabular}{@{}llrrrl@{}}
+  \toprule
+  Tier & Workload & In / Out Tokens & Time (s) & Speed (tok/s) & Engine Telemetry \\
+  \midrule
+  D1 Code (no-think) & TypeScript CRUD controller & 67 / 1,536 & 14.80 & 103.8 (Dec) & Draft 76.2\%, KV VRAM 99.89\% \\
+  D2 JSON Ceiling & 30-row structured JSON & 79 / 1,484 & 11.64 & 127.5 (Dec) & 186 suffix windows, KV VRAM 99.91\% \\
+  D3 Code (thinking) & Generic LRU+TTL cache & 60 / 1,536 & 16.46 & 96.2 (Dec) & Post-think rerun 106.9~tok/s \\
+  P1 Cold 4.6K & Log prefill & 4,630 / 2 & 4.68 & 989.1 (Pre) & KV VRAM 79.41\% \\
+  P2 Cold 18.7K & Medium log prefill & 18,740 / 2 & 18.99 & 986.9 (Pre) & KV VRAM 70.33\% \\
+  P3 Cold 37.5K & Long log prefill & 37,452 / 2 & 38.73 & 966.9 (Pre) & KV VRAM 67.82\% \\
+  P4 Warm 37.5K Hit & Same prefix, new tail query & 37,462 / 4 & 22.65 & 1,646.7 (Eff) & 16,384 reused (2-checkpoint spread) \\
+  P5 Cold 73.6K & Stress prefill ($>$70K) & 73,630 / 2 & 76.08 & 967.8 (Pre) & 830~MiB free VRAM, zero OOM \\
+  \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Long-Horizon Full-Stack Case Study and Cloud Comparison}
+We evaluated sustained engineering delivery on a full-stack web application (Vue~3 + Pinia four-view frontend, Express REST API with dual-side validation, and SQLite with three tables, seven indexes, and two partial unique indexes). From an empty starter, the local 224-pruned agent completed the build in 33 turns / 449 steps (158.16~min active, 10.84~s mean TTFT, 107.8~tok/s decode, 17.16M input at 81.53\% cache hit, zero HTTP~429 errors, peak context held at 42.5K by gateway relief).
+
+We then tasked a cloud Flash model (\texttt{deepseek-v4.1-flash}, 1M window) with rebuilding the same specification by inspecting the local session checkpoint. It finished in 5 turns / 60 steps (23.52~min active, 18.06~s mean TTFT with peak-hour 429 queueing, 238.9~tok/s decode, 5.35M input at 84.74\% cache hit, peak context 141.9K). Byte-level diffing revealed two complementary findings: (1) the cloud model reused all five Vue views, Pinia API store, validation modules, Express routes, and SQL schema with \textbf{zero business-logic edits} (whitespace/wrapping only), providing indirect validation of the local pruned model's core code quality; (2) the cloud model showed markedly stronger delivery hygiene, removing 15 scaffold/note files and adding a 183-line idempotent database bootstrap script populating all 2,945 room records. Because the cloud run began with an existing reference specification, step counts are not a same-start race.
+
+\section{Capability Bounds, Academic Generalization, and External Memory}
+To verify whether 224-expert pruning and FP8 KV quantization induce silent regressions, we ran six automated objective probes (4$\times$4 logic constraint puzzle, sandbox-executed Minimum Window Substring passing 7/7 edge tests, Express/SQLite bug audit catching 3/3 planted flaws, strict JSON arithmetic, 26,664-token three-needle recall-and-sum across front/middle/tail positions at 92.1~tok/s, and constrained Chinese output): all \textbf{6/6 passed}.
+
+Five academic probes (paired $t$-test derivation, 4-flaw MLSys peer-review critique, bilingual IEEE abstract + threats to validity, fabricated NeurIPS~2025 citation trap, and FP8 KV memory derivation) confirmed intact statistical reasoning, methodological critique, and bilingual drafting, while exposing two genuine bounds:
+\begin{enumerate}
+  \item \textbf{Parametric citation metadata drift:} Although the model refused to fabricate a DOI for the fake paper, when recalling the real Switch Transformer paper \cite{fedus2022switch} from weights alone it drifted on secondary author names and the arXiv identifier. Academic workflows must ground all citations in external search or BibTeX stores.
+  \item \textbf{Thinking verbosity under tight caps:} On the formal KV derivation, verbose thinking + LaTeX hit the 2,048-token test cap before printing the final numerical substitution (though the symbolic formula $2 L H_{kv} T d \cdot \frac{33}{32}$ was exact), confirming the need for higher output budgets.
+\end{enumerate}
+
+Conceptually, protocol-level disk proactive relief is orthogonal to engine-level NVMe/RAM tensor tiering (such as PagedAttention \cite{kwon2023paged} or SSD expert offloading): tensor tiering expands physical capacity (GB-scale weights/KV) without filtering semantic noise, whereas proactive relief offloads KB-scale human-readable artifacts to prevent context rot \cite{liu2024lost,packer2023memgpt}. Extending this pattern to literature review---chunking papers by academic section (4K--8K tokens with provenance handles), distilling evidence cards to disk, and performing prefix-safe tail micro-recall before drafting---replaces fragile parametric recall with verifiable external working memory (estimated 30--40~s per 15-page paper locally \texttt{[EXTRAPOLATED]}).
+
+\section{Cost Simulation and Hybrid FinOps}
+Using identical cloud peak tariffs (Flash: 0.30/0.006/1.20~USD per 1M uncached/cached/output tokens; Pro: 1.32/0.044/3.96~USD; off-peak 50\% discount) and a 160~W laptop power model at 0.55~CNY/kWh (7.25~CNY/USD), Table~\ref{tab:cost} compares raw and per-100-step normalized costs.
+
+\begin{table}[!htbp]
+  \centering\scriptsize
+  \caption{Cost simulation across raw sessions and per-100-step normalized profiles (all financial/power figures \texttt{[EXTRAPOLATED]}).}
+  \label{tab:cost}
+  \begin{tabular}{@{}llll@{}}
+  \toprule
+  Metric & Local 224 + Gateway (449 steps) & Cloud Flash 1M (60 steps) & Economic Takeaway \\
+  \midrule
+  Marginal out-of-pocket & $\sim$0.029~USD (0.21~CNY, 0.387~kWh) & 0.353~USD (2.56~CNY, peak) & 449-step power is 1/12 of 60-step cloud \\
+  Mean input / uncached per step & 38,213 / 7,058 tok/step & 89,163 / 13,604 tok/step & Governance cuts per-step prompt by 57.1\% \\
+  Shadow cost per 100 steps (Flash peak) & 0.342~USD (2.48~CNY) & 0.588~USD (4.26~CNY) & Proactive relief saves 41.8\% per 100 steps \\
+  20-workday monthly TCO (449 steps/day) & $\sim$0.59~USD (4.26~CNY) & 30.71--52.81~USD (Flash peak) & Pro peak reaches 129.04~USD/month \\
+  \bottomrule
+  \end{tabular}
+\end{table}
+
+Combining both tiers yields a pragmatic \textbf{local-heavy / cloud-finishing hybrid workflow}: running $\sim$90\% of exploratory coding locally ($\sim$0.21~CNY power, zero 429s) and invoking cloud Flash off-peak for final packaging, bootstrap scripts, and audit ($\sim$1.28~CNY/project, $\sim$29.8~CNY/month over 20 workdays \texttt{[EXTRAPOLATED]}).
+
+\section{Threats to Validity and Conclusion}
+Five threats bound these findings: (1) small sample sizes ($n=1$ per ablation arm, $n=2$ final verification) with one observed $\sim$10\% transient background-load dip; (2) asymmetric starting points between the 449-step local build and 60-step cloud rebuild; (3) tight coupling to an 8~GB \texttt{sm\_89} GPU and dual-CCD 16-core CPU, precluding direct extrapolation to unified-memory or datacenter GPUs; (4) compact capability probes rather than full public benchmark suites; and (5) extrapolated electricity and tariff assumptions excluding hardware depreciation.
+
+Within these explicit bounds, our results show that disciplined single-variable hardware tuning (FP8~KV + 512~MiB VRAM reserve + 2048~MiB host-RAM session parking) paired with protocol-level proactive relief enables an 8~GB consumer laptop to sustain 108.46~tok/s coding throughput, flat 73.6K prefill, and reliable multi-hundred-step delivery at near-zero marginal cost.
+
+\bibliographystyle{unsrt}
+\bibliography{references}
+
+\end{document}
